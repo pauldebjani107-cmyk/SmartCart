@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SmartCart - Price Comparison</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f5f8f5;
+            color: #26352c;
+        }
+
+        header {
+            background: white;
+            padding: 20px 8%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 25px;
+            color: #198754;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        header a:last-child {
+            color: #198754;
+            text-decoration: none;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            padding: 35px 20px;
+        }
+
+        .notice {
+            background: #fff3cd;
+            padding: 13px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #ddd;
+        }
+
+        .best {
+            border: 2px solid #198754;
+        }
+
+        .store {
+            color: #198754;
+            font-weight: bold;
+        }
+
+        .price {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 12px 0;
+        }
+
+        .details {
+            color: #66736a;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .product-link {
+            display: inline-block;
+            background: #198754;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 6px;
+            text-decoration: none;
+            margin-top: 12px;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 25px;
+            color: #198754;
+        }
+
+        .error {
+            background: #ffe6e6;
+            padding: 15px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <a href="/" class="logo">SmartCart</a>
+    <a href="/">Home</a>
+</header>
+
+<main class="container">
+
+    <h1>{{ heading }}</h1>
+
+    <p>
+        Search: <strong>{{ query }}</strong>
+    </p>
+
+    <p>Delivery location PIN: {{ pincode }}</p>
+
+    <div class="notice">
+        Prices are retrieved from a third-party data provider.
+        Confirm the final price and availability in the retailer app.
+    </div>
+
+    {% if error %}
+
+        <div class="error">
+            <strong>Price search failed:</strong> {{ error }}
+        </div>
+
+    {% elif products %}
+
+        <div class="grid">
+
+            {% for product in products %}
+
+                <div class="card
+                    {% if cheapest and
+                    product.product_id == cheapest.product_id and
+                    product.platform == cheapest.platform %}
+                    best
+                    {% endif %}">
+
+                    <div class="store">
+                        {{ product.platform }}
+                    </div>
+
+                    <h2>{{ product.name }}</h2>
+
+                    <div class="price">
+                        ₹{{ product.price }}
+                    </div>
+
+                    <div class="details">
+
+                        Brand:
+                        {{ product.brand or "Not provided" }}
+                        <br>
+
+                        Quantity:
+                        {{ product.quantity or "Not provided" }}
+                        <br>
+
+                        Available:
+
+                        {% if product.available is sameas true %}
+                            Yes
+                        {% elif product.available is sameas false %}
+                            No
+                        {% else %}
+                            Not confirmed
+                        {% endif %}
+
+                        <br>
+
+                        Delivery estimate:
+                        {{ product.delivery_eta or "Not provided" }}
+
+                    </div>
+
+                    {% if cheapest and
+                    product.product_id == cheapest.product_id and
+                    product.platform == cheapest.platform %}
+
+                        <p>Lowest returned price</p>
+
+                    {% endif %}
+
+                    {% if product.product_url %}
+
+                        <a class="product-link"
+                           href="{{ product.product_url }}"
+                           target="_blank"
+                           rel="noopener noreferrer">
+
+                           View on retailer
+
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <h2>No products found</h2>
+
+        <p>
+            Try another product name or check its availability
+            in your area.
+        </p>
+
+    {% endif %}
+
+    <a href="/" class="back">
+        ← Back to SmartCart
+    </a>
+
+</main>
+
+</body>
+</html>

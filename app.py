@@ -1,4 +1,3 @@
-
 import os
 
 from flask import (
@@ -133,24 +132,27 @@ def home():
 
 
 # USER REGISTRATION
+# Database columns used here match the login/admin routes below:
+# user_id, name, email, password_hash, role, created_at
 @app.route("/register", methods=["GET", "POST"])
 def register():
-
     if request.method == "POST":
-
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
 
-        if not name or not email or not password:
+        if not name or not email or not password or not confirm_password:
             flash("Please fill in all fields.", "error")
+            return redirect(url_for("register"))
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "error")
             return redirect(url_for("register"))
 
         if len(password) < 8:
             flash("Password must contain at least 8 characters.", "error")
             return redirect(url_for("register"))
-
-        password_hash = generate_password_hash(password)
 
         connection = None
         cursor = None
@@ -160,31 +162,43 @@ def register():
             cursor = connection.cursor()
 
             cursor.execute(
+                "SELECT user_id FROM users WHERE email = %s",
+                (email,)
+            )
+
+            if cursor.fetchone():
+                flash("This email is already registered. Please log in.", "error")
+                return redirect(url_for("login"))
+
+            password_hash = generate_password_hash(password)
+
+            cursor.execute(
                 """
-                INSERT INTO users (name, email, password_hash)
-                VALUES (%s, %s, %s)
+                INSERT INTO users (name, email, password_hash, role)
+                VALUES (%s, %s, %s, %s)
                 """,
-                (name, email, password_hash)
+                (name, email, password_hash, "customer")
             )
 
             connection.commit()
-
-            flash("Registration successful! Please log in.", "success")
+            flash("Account created successfully! Please log in.", "success")
             return redirect(url_for("login"))
 
         except IntegrityError:
-            flash("This email is already registered.", "error")
-            return redirect(url_for("register"))
+            if connection:
+                connection.rollback()
+            flash("This email is already registered. Please log in.", "error")
+            return redirect(url_for("login"))
 
         except Exception:
+            if connection:
+                connection.rollback()
             app.logger.exception("Registration failed")
             flash("Registration failed. Please try again.", "error")
-            return redirect(url_for("register"))
 
         finally:
             if cursor:
                 cursor.close()
-
             if connection and connection.is_connected():
                 connection.close()
 
@@ -194,9 +208,7 @@ def register():
 # USER LOGIN
 @app.route("/login", methods=["GET", "POST"])
 def login():
-
     if request.method == "POST":
-
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
@@ -204,11 +216,9 @@ def login():
         cursor = None
 
         try:
-            # Connect to MySQL
             connection = get_db_connection()
             cursor = connection.cursor(dictionary=True)
 
-            # Find the user by email
             cursor.execute(
                 """
                 SELECT user_id, name, email, password_hash, role
@@ -220,12 +230,8 @@ def login():
 
             user = cursor.fetchone()
 
-            # Check whether the password is correct
-            if user and check_password_hash(
-                user["password_hash"], password
-            ):
-
-                # Record ONLY successful logins
+            if user and check_password_hash(user["password_hash"], password):
+                # Record successful login in login_history.
                 cursor.execute(
                     """
                     INSERT INTO login_history (user_id)
@@ -233,46 +239,30 @@ def login():
                     """,
                     (user["user_id"],)
                 )
-
-                # Save the login record in MySQL
                 connection.commit()
 
-                # Create the user's login session
                 session.clear()
                 session["user_id"] = user["user_id"]
                 session["name"] = user["name"]
                 session["email"] = user["email"]
                 session["role"] = user["role"]
 
-                flash(
-                    "Welcome back, " + user["name"] + "!",
-                    "success"
-                )
-
-                # Both customers and admins go to the homepage
+                flash("Welcome back, " + user["name"] + "!", "success")
                 return redirect(url_for("home"))
 
-            else:
-                flash("Invalid email or password.", "error")
-                return redirect(url_for("login"))
+            flash("Invalid email or password.", "error")
+            return redirect(url_for("login"))
 
         except Exception:
             if connection:
                 connection.rollback()
-
             app.logger.exception("Login failed")
-
-            flash(
-                "Unable to log in. Please try again.",
-                "error"
-            )
-
+            flash("Unable to log in. Please try again.", "error")
             return redirect(url_for("login"))
 
         finally:
             if cursor:
                 cursor.close()
-
             if connection and connection.is_connected():
                 connection.close()
 
@@ -284,12 +274,12 @@ def login():
 def logout():
     session.clear()
     flash("You have been logged out.", "success")
-    return redirect(url_for("login"))
+    return redirect(url_for("home"))
+
 
 # ADMIN DASHBOARD
 @app.route("/admin")
 def admin_dashboard():
-
     if "user_id" not in session:
         flash("Please log in first.", "error")
         return redirect(url_for("login"))
@@ -305,21 +295,17 @@ def admin_dashboard():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
-        # Total registered users
         cursor.execute("SELECT COUNT(*) AS total FROM users")
         total_users = cursor.fetchone()["total"]
 
-        # Total successful login events
         cursor.execute("SELECT COUNT(*) AS total FROM login_history")
         total_logins = cursor.fetchone()["total"]
 
-        # Number of different users who have logged in
         cursor.execute(
             "SELECT COUNT(DISTINCT user_id) AS total FROM login_history"
         )
         unique_logged_in_users = cursor.fetchone()["total"]
 
-        # Successful logins today
         cursor.execute(
             """
             SELECT COUNT(*) AS total
@@ -329,7 +315,6 @@ def admin_dashboard():
         )
         today_logins = cursor.fetchone()["total"]
 
-        # Registered users
         cursor.execute(
             """
             SELECT user_id, name, email, created_at, role
@@ -339,7 +324,6 @@ def admin_dashboard():
         )
         registered_users = cursor.fetchall()
 
-        # Latest login activity
         cursor.execute(
             """
             SELECT
@@ -348,8 +332,7 @@ def admin_dashboard():
                 u.email,
                 lh.login_at
             FROM login_history AS lh
-            JOIN users AS u
-                ON lh.user_id = u.user_id
+            JOIN users AS u ON lh.user_id = u.user_id
             ORDER BY lh.login_at DESC
             LIMIT 100
             """
@@ -374,14 +357,13 @@ def admin_dashboard():
     finally:
         if cursor:
             cursor.close()
-
         if connection and connection.is_connected():
             connection.close()
+
 
 # LIVE PRODUCT SEARCH
 @app.route("/search")
 def search():
-
     query = (
         request.args.get("product", "").strip()
         or request.args.get("category", "").strip()
@@ -428,7 +410,6 @@ def search():
 # PRODUCT COMPARISON API
 @app.route("/api/compare")
 def compare_api():
-
     product = request.args.get("product", "").strip()
 
     if not product:

@@ -1,9 +1,11 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Create Account | SmartCart</title>
 
     <style>
@@ -50,6 +52,7 @@
             text-align: center;
             color: #777;
             font-size: 14px;
+            line-height: 1.5;
             margin-bottom: 25px;
         }
 
@@ -68,10 +71,15 @@
             border-radius: 8px;
             font-size: 15px;
             outline: none;
+            transition: border-color 0.2s;
         }
 
         input:focus {
             border-color: #218838;
+        }
+
+        input:invalid:not(:placeholder-shown) {
+            border-color: #ddd;
         }
 
         button {
@@ -85,6 +93,7 @@
             font-size: 16px;
             font-weight: bold;
             cursor: pointer;
+            transition: background 0.2s;
         }
 
         button:hover {
@@ -92,12 +101,21 @@
         }
 
         .message {
-            padding: 10px;
+            padding: 11px;
             margin-bottom: 12px;
             border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .message.error {
             background: #fff0f0;
             color: #b42318;
-            font-size: 14px;
+        }
+
+        .message.success {
+            background: #eaf7ed;
+            color: #176b2c;
         }
 
         .links {
@@ -111,6 +129,29 @@
             color: #218838;
             text-decoration: none;
             font-weight: bold;
+        }
+
+        .links a:hover {
+            text-decoration: underline;
+        }
+
+        .back-home {
+            display: block;
+            text-align: center;
+            margin-top: 18px;
+            font-size: 13px;
+            color: #777;
+            text-decoration: none;
+        }
+
+        .back-home:hover {
+            color: #218838;
+        }
+
+        .password-hint {
+            font-size: 12px;
+            color: #888;
+            margin-top: 6px;
         }
     </style>
 </head>
@@ -127,54 +168,131 @@
             Join SmartCart and start saving on your shopping.
         </p>
 
+        <!-- Flash Messages -->
+
         {% with messages = get_flashed_messages(with_categories=true) %}
+
             {% for category, message in messages %}
-                <div class="message">{{ message }}</div>
+
+                <div class="message {{ category }}">
+                    {{ message }}
+                </div>
+
             {% endfor %}
+
         {% endwith %}
 
-        <form method="POST" action="{{ url_for('register') }}">
+
+        <!-- Registration Form -->
+
+        <form method="POST"
+              action="{{ url_for('register') }}"
+              id="registerForm">
 
             <label for="name">Full Name</label>
+
             <input
                 type="text"
                 id="name"
                 name="name"
                 placeholder="Enter your full name"
                 maxlength="100"
+                autocomplete="name"
                 required
             >
 
+
             <label for="email">Email Address</label>
+
             <input
                 type="email"
                 id="email"
                 name="email"
                 placeholder="Enter your email"
                 maxlength="150"
+                autocomplete="email"
                 required
             >
 
+
             <label for="password">Password</label>
+
             <input
                 type="password"
                 id="password"
                 name="password"
-                placeholder="Create a password (minimum 8 characters)"
+                placeholder="Create a password"
                 minlength="8"
+                autocomplete="new-password"
                 required
             >
 
-            <button type="submit">Create Account</button>
+            <p class="password-hint">
+                Password must contain at least 8 characters.
+            </p>
+
+
+            <label for="confirm_password">Confirm Password</label>
+
+            <input
+                type="password"
+                id="confirm_password"
+                name="confirm_password"
+                placeholder="Re-enter your password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            >
+
+
+            <button type="submit">
+                Create Account
+            </button>
 
         </form>
 
+
         <div class="links">
+
             Already have an account?
-            <a href="{{ url_for('login') }}">Login</a>
+
+            <a href="{{ url_for('login') }}">
+                Login
+            </a>
+
         </div>
 
+
+        <a href="{{ url_for('home') }}" class="back-home">
+            ← Back to Home
+        </a>
+
     </div>
+
+
+    <script>
+
+        const form = document.getElementById("registerForm");
+
+        form.addEventListener("submit", function(event) {
+
+            const password =
+                document.getElementById("password").value;
+
+            const confirmPassword =
+                document.getElementById("confirm_password").value;
+
+            if (password !== confirmPassword) {
+
+                event.preventDefault();
+
+                alert("Passwords do not match. Please try again.");
+
+            }
+
+        });
+
+    </script>
 
 </body>
 </html>

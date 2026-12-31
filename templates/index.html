@@ -18,16 +18,24 @@
 
     <a href="/" class="logo">🛒 SmartCart</a>
 
-    <nav>
-        <a href="/">Home</a>
-        <a href="#categories">Categories</a>
-        <a href="#featured">Popular Products</a>
-        <a href="#about">About</a>
+  <nav>
+    <a href="/">Home</a>
+    <a href="#categories">Categories</a>
+    <a href="#featured">Popular Products</a>
+    <a href="#about">About</a>
 
-        {% if session.get('role') == 'admin' %}
-            <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
-        {% endif %}
-    </nav>
+    {% if session.get('user_id') %}
+        <span>Welcome, {{ session.get('user_name') }}!</span>
+        <a href="{{ url_for('logout') }}">Logout</a>
+    {% else %}
+        <a href="{{ url_for('login') }}">Login</a>
+        <a href="{{ url_for('register') }}">Sign Up</a>
+    {% endif %}
+
+    {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+    {% endif %}
+  </nav>
 
 </header>
 
